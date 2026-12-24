@@ -39,6 +39,12 @@
   addEventListener('appinstalled', () => {
     ym(counter, 'params', {'Установка':'Подтверждена браузером'});
   }, {once:true});
+  window.trackAppSearch = (value, outcome) => {
+    const query=value.trim().toLowerCase().replace(/\s+/g,' ');
+    if(query.length<2||query.length>160||/@|https?:|www\./i.test(query)) return;
+    if((query.match(/(?:\+?\d[\d ()-]{7,}\d)/g)||[]).some(n=>n.replace(/\D/g,'').length>=10)) return;
+    ym(counter, 'params', {'Поиск':{[outcome]:query}});
+  };
   let previous;
   window.trackAppView = (route, title) => {
     const url = new URL('./', location.href);
@@ -906,6 +912,26 @@ function findCards(query,section,category){
   rows.sort((a,b)=>Math.max(a.grade,1)-Math.max(b.grade,1)||b.score-a.score);
   return {rows,terms:input};
 }
+let searchOutcome, searchTimer, pendingSearch, lastReportedSearch;
+function reportSearch(){
+  clearTimeout(searchTimer);
+  const pending=pendingSearch;
+  pendingSearch=null;
+  if(!pending||pending.query!==qEl.value) return;
+  const key=pending.outcome+'\n'+pending.query.trim().toLowerCase().replace(/\s+/g,' ');
+  if(key===lastReportedSearch) return;
+  lastReportedSearch=key;
+  window.trackAppSearch?.(pending.query,pending.outcome);
+}
+function handleSearchInput(event){
+  if(event.isComposing) return;
+  clearTimeout(searchTimer);
+  pendingSearch=null;
+  renderList();
+  if(!window.trackAppSearch||!queryWords(qEl.value).length) return;
+  pendingSearch={query:qEl.value,outcome:searchOutcome};
+  searchTimer=setTimeout(reportSearch,1500);
+}
 function renderSearchResults(query,section,category){
   let result=findCards(query,section,category), correction='';
   if(!result.rows.length&&/^[a-z;,.'\[\] ]+$/i.test(query.trim())&&/[a-z]{3}/i.test(query)){
@@ -916,6 +942,7 @@ function renderSearchResults(query,section,category){
     if(corrected.rows.length){result=corrected;correction=`<p class="hint">Поиск по русской раскладке: ${esc(translated)}</p>`;}
   }
   const {rows,terms,message}=result;
+  searchOutcome=rows.some(r=>r.grade<3)?'Найдено':rows.length?'Только частичные совпадения':'Нет результатов';
   if(!rows.length) return `<p class="empty">${esc(message||'Совпадений нет. Попробуйте другое обозначение или уточните запрос.')}</p>`;
   const exact=rows.filter(r=>r.grade<2), similar=rows.filter(r=>r.grade===2), partial=rows.filter(r=>r.grade===3);
   const groups=[['Найденные карточки',exact],['Похожие совпадения',similar],['Частичные совпадения',partial]];
@@ -1020,7 +1047,8 @@ function renderList(){
 }
 function plural(n,a,b,c){const m=n%10,h=n%100;return m===1&&h!==11?a:m>=2&&m<=4&&(h<12||h>14)?b:c}
 function footer(){const S=secs.find(x=>x[0]===sec);return `<footer class="src">${S&&S[3]?`<span>${esc(S[3])}</span>`:''}<span>Это памятка для самоподготовки. В пути действуйте по действующим инструкциям и указаниям ДНЦ.</span></footer>`}
-qEl.addEventListener('input',renderList);
+qEl.addEventListener('input',handleSearchInput);
+qEl.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing) reportSearch();});
 clr.addEventListener('click',()=>{qEl.value='';renderList();qEl.focus()});
 mainEl.addEventListener('click',event=>{
   const sectionLink=event.target.closest('.osec');
@@ -1038,7 +1066,7 @@ mainEl.addEventListener('click',event=>{
     return;
   }
   const card=event.target.closest('.item,.apt,.rc');
-  if(card) navigate(card.dataset.id);
+  if(card){reportSearch();navigate(card.dataset.id);}
 });
 
 // detail
@@ -1517,7 +1545,7 @@ route();
 <script>
 if ('serviceWorker' in navigator) {
   const status=document.getElementById('offst');
-  const release='?v=ca523d942bda';
+  const release='?v=10419c4ddfb5';
   navigator.serviceWorker.register('./sw.js'+release,{updateViaCache:'none'})
     .then(registration=>{
       const update=()=>{
