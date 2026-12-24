@@ -24,6 +24,31 @@
   } catch {}
 })();
 </script>
+<script>
+(() => {
+  if (location.origin !== 'https://konstms.github.io' || !location.pathname.startsWith('/teplovozbel/')) return;
+  const counter = 115539783;
+  window.ym = window.ym || function () { (window.ym.a ||= []).push(arguments); };
+  window.ym.l = Date.now();
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = 'https://mc.yandex.ru/metrika/tag.js?id=' + counter;
+  document.head.append(script);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  ym(counter, 'init', {defer:true, clickmap:true, trackLinks:true, accurateTrackBounce:true,
+    webvisor:false, params:{'Запуск':standalone ? 'Приложение' : 'Браузер'}});
+  let previous;
+  window.trackAppView = (route, title) => {
+    const url = new URL('./', location.href);
+    url.hash = route;
+    if (url.href === previous) return;
+    const options = {title:title ? title + ' — Тепловозы' : 'Тепловозы'};
+    if (previous) options.referer = previous;
+    ym(counter, 'hit', url.href, options);
+    previous = url.href;
+  };
+})();
+</script>
 <title>Тепловозы — карманный справочник</title>
 <meta name="theme-color" content="#1d2a36">
 <script>try{const theme=localStorage.getItem('teplovozy.theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme}catch(e){}</script>
@@ -643,7 +668,11 @@ secsEl.addEventListener('click',e=>{
   }
   setSec(b.dataset.s);
 });
-function setSec(k){ sec=k; cat='all'; LS.set('teplovozy.sec',sec); renderSecs(); renderChips(); renderList(); window.scrollTo({top:0}) }
+function trackListView(){
+  const category = catName[cat];
+  window.trackAppView?.(category?'category-'+cat:'section-'+sec,secName(sec)+(category?' · '+category:''));
+}
+function setSec(k){ sec=k; cat='all'; LS.set('teplovozy.sec',sec); renderSecs(); renderChips(); renderList(); trackListView(); window.scrollTo({top:0}) }
 
 // Latin lookalikes -> Cyrillic so "kv44" finds "KV44", "km13" finds "КМ13"
 const LAT = {a:'а',b:'в',c:'с',e:'е',h:'н',k:'к',m:'м',o:'о',p:'р',t:'т',x:'х',y:'у',v:'в'};
@@ -842,7 +871,7 @@ function footer(){const S=secs.find(x=>x[0]===sec);return `<footer class="src">$
 qEl.addEventListener('input',renderList);
 clr.addEventListener('click',()=>{qEl.value='';renderList();qEl.focus()});
 let pushed=false;
-mainEl.addEventListener('click',e=>{const os=e.target.closest('.osec'); if(os){ const q=qEl.value; setSec(os.dataset.s); qEl.value=q; renderList(); return; } const go=e.target.closest('[data-s]'); if(go&&(go.classList.contains('crumb')||go.classList.contains('laybanner'))){if(go.dataset.s==='bel'){ expandBel(true); menu(true); belToggle.focus(); return; } qEl.value=''; setSec(go.dataset.s); return;} const lb=e.target.closest('.laybanner[data-c],.model-link,.model-back'); if(lb){cat=lb.dataset.c; if(lb.classList.contains('model-back')) qEl.value=''; renderChips(); renderList(); window.scrollTo({top:0}); return;} const b=e.target.closest('.item,.apt,.rc'); if(b){pushed=true; location.hash=b.dataset.id}});
+mainEl.addEventListener('click',e=>{const os=e.target.closest('.osec'); if(os){ const q=qEl.value; setSec(os.dataset.s); qEl.value=q; renderList(); return; } const go=e.target.closest('[data-s]'); if(go&&(go.classList.contains('crumb')||go.classList.contains('laybanner'))){if(go.dataset.s==='bel'){ expandBel(true); menu(true); belToggle.focus(); return; } qEl.value=''; setSec(go.dataset.s); return;} const lb=e.target.closest('.laybanner[data-c],.model-link,.model-back'); if(lb){cat=lb.dataset.c; if(lb.classList.contains('model-back')) qEl.value=''; renderChips(); renderList(); trackListView(); window.scrollTo({top:0}); return;} const b=e.target.closest('.item,.apt,.rc'); if(b){pushed=true; location.hash=b.dataset.id}});
 
 // detail
 const det = document.getElementById('detail');
@@ -1168,6 +1197,9 @@ function route(){
     openDetail(hash);
     if(items.some(item=>item.id===hash)&&recent[0]!==hash){addRecent(hash);renderList();}
   } else closeDetail();
+  const title = document.getElementById('dtitle')?.textContent;
+  if(!det.hidden&&title) window.trackAppView?.(hash,title);
+  else trackListView();
 }
 addEventListener('hashchange',route);
 
@@ -1193,7 +1225,7 @@ renderSecs(); renderChips(); renderList(); route();
 <script>
 if ('serviceWorker' in navigator) {
   const status=document.getElementById('offst');
-  const release='?v=79255ef822c6';
+  const release='?v=90b60418af6c';
   navigator.serviceWorker.register('./sw.js'+release,{updateViaCache:'none'})
     .then(registration=>{
       const update=()=>{

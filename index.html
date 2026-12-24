@@ -24,6 +24,31 @@
   } catch {}
 })();
 </script>
+<script>
+(() => {
+  if (location.origin !== 'https://konstms.github.io' || !location.pathname.startsWith('/teplovozbel/')) return;
+  const counter = 115539783;
+  window.ym = window.ym || function () { (window.ym.a ||= []).push(arguments); };
+  window.ym.l = Date.now();
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = 'https://mc.yandex.ru/metrika/tag.js?id=' + counter;
+  document.head.append(script);
+  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  ym(counter, 'init', {defer:true, clickmap:true, trackLinks:true, accurateTrackBounce:true,
+    webvisor:false, params:{'Запуск':standalone ? 'Приложение' : 'Браузер'}});
+  let previous;
+  window.trackAppView = (route, title) => {
+    const url = new URL('./', location.href);
+    url.hash = route;
+    if (url.href === previous) return;
+    const options = {title:title ? title + ' — Тепловозы' : 'Тепловозы'};
+    if (previous) options.referer = previous;
+    ym(counter, 'hit', url.href, options);
+    previous = url.href;
+  };
+})();
+</script>
 <title>Тепловозы — карманный справочник</title>
 <meta name="theme-color" content="#1d2a36">
 <script>try{const theme=localStorage.getItem('teplovozy.theme');if(theme==='light'||theme==='dark')document.documentElement.dataset.theme=theme}catch(e){}</script>
@@ -1351,6 +1376,13 @@ function route(){
     window.scrollTo({top:0});
   }
   syncNavigation();
+  const shownCard = items.find(card=>card.id===target);
+  if(isHomeRoute()) window.trackAppView?.('');
+  else if(shownCard) window.trackAppView?.(target,shownCard.title);
+  else if(category&&catSec[category]===sec) window.trackAppView?.(target,secName(sec)+' · '+catName[category]);
+  else if(section||target==='bel'||Object.hasOwn(staticPages,target)) {
+    window.trackAppView?.(target,document.getElementById('dtitle')?.textContent||secName(sec));
+  }
 }
 
 bottomBack.onclick=goBack;
@@ -1385,7 +1417,7 @@ route();
 <script>
 if ('serviceWorker' in navigator) {
   const status=document.getElementById('offst');
-  const release='?v=79255ef822c6';
+  const release='?v=90b60418af6c';
   navigator.serviceWorker.register('./sw.js'+release,{updateViaCache:'none'})
     .then(registration=>{
       const update=()=>{
