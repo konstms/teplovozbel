@@ -35,8 +35,10 @@
   script.src = 'https://mc.yandex.ru/metrika/tag.js?id=' + counter;
   document.head.append(script);
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  ym(counter, 'init', {defer:true, clickmap:true, trackLinks:true, accurateTrackBounce:true,
-    webvisor:false, params:{'Запуск':standalone ? 'Приложение' : 'Браузер'}});
+  ym(counter, 'init', {defer:true, clickmap:true, trackLinks:true, accurateTrackBounce:true, webvisor:false});
+  addEventListener('appinstalled', () => {
+    ym(counter, 'params', {'Установка':'Подтверждена браузером'});
+  }, {once:true});
   let previous;
   window.trackAppView = (route, title) => {
     const url = new URL('./', location.href);
@@ -44,6 +46,7 @@
     if (url.href === previous) return;
     const options = {title:title ? title + ' — Тепловозы' : 'Тепловозы'};
     if (previous) options.referer = previous;
+    else options.params = {'Запуск':standalone ? 'Приложение' : 'Браузер'};
     ym(counter, 'hit', url.href, options);
     previous = url.href;
   };
@@ -1417,7 +1420,7 @@ route();
 <script>
 if ('serviceWorker' in navigator) {
   const status=document.getElementById('offst');
-  const release='?v=90b60418af6c';
+  const release='?v=1a60bf2ba439';
   navigator.serviceWorker.register('./sw.js'+release,{updateViaCache:'none'})
     .then(registration=>{
       const update=()=>{
